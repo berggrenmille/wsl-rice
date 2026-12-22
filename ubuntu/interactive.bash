@@ -40,5 +40,9 @@ else
 fi
 command -v starship >/dev/null && eval "$(starship init bash)"
 pelagic() { /usr/bin/python3 "$HOME/.local/share/pelagic/pelagic.py" "$@"; }
+if [[ -t 0 && -t 1 && $TERM != dumb && ! $BASH_EXECUTION_STRING && ${PELAGIC_GREETING_TTY-} != "$(tty)" ]]; then
+    export PELAGIC_GREETING_TTY="$(tty)"
+    /usr/bin/python3 "$_pelagic/welcome.py" "Bash ${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"
+fi
 unset _bin _pelagic
 if [[ $BLE_VERSION ]]; then ble-attach; fi

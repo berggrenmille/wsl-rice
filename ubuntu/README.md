@@ -6,6 +6,8 @@ A dark desktop for native Ubuntu 26.04 on GNOME 50. The ocean planet sits on the
 
 ## Everyday use
 
+New interactive Bash and Fish terminals greet you with a pixel-art planet and live system stats. The art appears at 76 columns or wider with at least 14 rows and color enabled. Smaller terminals use a compact summary. Run `pelagic` to see it again.
+
 Press **Super+D** to reveal the desktop. The bottom dock moves away when a window overlaps it. Desktop icons are hidden. **Super+E** opens Files, where the Desktop folder still holds the same files.
 
 New GNOME Terminal and Ptyxis windows start Bash. The account login shell stays unchanged. Type `fish` for a Fish session and `exit` to return. In VS Code, open a fresh integrated terminal to use **Bash (Pelagic)**.

@@ -1,7 +1,12 @@
 # Loaded after Fish's migrated colors and before the user's config.fish.
 status is-interactive; or return
 set -gx STARSHIP_CONFIG "$HOME/.local/share/pelagic/starship.toml"
-set -g fish_greeting
+function fish_greeting
+    if isatty stdin; and isatty stdout; and test "$TERM" != dumb; and test "$PELAGIC_GREETING_TTY" != (tty)
+        set -gx PELAGIC_GREETING_TTY (tty)
+        /usr/bin/python3 "$HOME/.local/share/pelagic/welcome.py" "Fish $version"
+    end
+end
 set -g fish_color_normal d4e6f4
 set -g fish_color_command 50e3d3 --bold
 set -g fish_color_param d4e6f4

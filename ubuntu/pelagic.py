@@ -3,12 +3,12 @@
 import argparse
 import json
 import os
-import platform
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 from gi.repository import Gio, GLib
+from welcome import info
 from settings import DATA, HERE, code_settings, preferences, DING, TERM_ID, PTYXIS_ID
 
 HOME = Path.home()
@@ -18,7 +18,7 @@ CODE = HOME / ".config/Code/User/settings.json"
 FISH = HOME / ".config/fish/conf.d/zz-pelagic.fish"
 PALETTE = HOME / ".local/share/org.gnome.Ptyxis/palettes/Pelagic.palette"
 HOOK = '\n# Pelagic desktop\nif [[ $- == *i* && -r "$HOME/.local/share/pelagic/interactive.bash" ]]; then\n    source "$HOME/.local/share/pelagic/interactive.bash"\nfi\n'
-ASSETS = ["settings.py", "pelagic.py", "starship.toml", "interactive.bash",
+ASSETS = ["settings.py", "pelagic.py", "welcome.py", "starship.toml", "interactive.bash",
           "pelagic.fish", "Pelagic.palette", "code.json", "pelagic.png"]
 
 
@@ -198,30 +198,6 @@ def restore():
     STATE.rename(archive / "before")
     DATA.rename(archive / "theme")
     print(f"Restored. Open a new terminal. Archive: {archive}")
-
-
-def info():
-    hours, seconds = divmod(int(float(Path("/proc/uptime").read_text().split()[0])), 3600)
-    mem = {p[0]: int(p[1]) for p in (line.split() for line in Path("/proc/meminfo").read_text().splitlines())}
-    used = (mem["MemTotal:"] - mem["MemAvailable:"]) / 2**20
-    disk = shutil.disk_usage(HOME)
-    rows = [
-        ("system", platform.freedesktop_os_release()["PRETTY_NAME"]),
-        ("kernel", platform.release()), ("uptime", f"{hours}h {seconds // 60:02}m"),
-        ("memory", f"{used:.1f} / {mem['MemTotal:'] / 2**20:.1f} GiB"),
-        ("home", f"{disk.free / 2**30:.0f} GiB free"),
-    ]
-    battery = next(Path("/sys/class/power_supply").glob("BAT*/capacity"), None)
-    if battery:
-        rows.append(("battery", battery.read_text().strip() + "%"))
-    teal, blue, dim, reset = ("\033[38;2;80;227;211m", "\033[38;2;149;206;255m",
-                              "\033[38;2;130;158;181m", "\033[0m")
-    if not os.isatty(1) or "NO_COLOR" in os.environ:
-        teal = blue = dim = reset = ""
-    print(f"\n  {teal}◒  pelagic{reset}\n")
-    for label, value in rows:
-        print(f"  {dim}{label:<10}{blue}{value}{reset}")
-    print()
 
 
 if __name__ == "__main__":
