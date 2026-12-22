@@ -15,11 +15,10 @@ HOME = Path.home()
 STATE = HOME / ".local/state/pelagic"
 BASH = HOME / ".bashrc"
 CODE = HOME / ".config/Code/User/settings.json"
-FISH = HOME / ".config/fish/conf.d/zz-pelagic.fish"
 PALETTE = HOME / ".local/share/org.gnome.Ptyxis/palettes/Pelagic.palette"
 HOOK = '\n# Pelagic desktop\nif [[ $- == *i* && -r "$HOME/.local/share/pelagic/interactive.bash" ]]; then\n    source "$HOME/.local/share/pelagic/interactive.bash"\nfi\n'
 ASSETS = ["settings.py", "pelagic.py", "welcome.py", "starship.toml", "interactive.bash",
-          "pelagic.fish", "Pelagic.palette", "code.json", "pelagic.png"]
+          "Pelagic.palette", "code.json", "pelagic.png"]
 
 
 def write(path, text):
@@ -114,7 +113,7 @@ def install_tools(stage):
 def install():
     if os.getuid() == 0:
         raise SystemExit("Run in your desktop session without sudo")
-    for path in (STATE, DATA, FISH, PALETTE):
+    for path in (STATE, DATA, PALETTE):
         if path.exists() or path.is_symlink():
             raise SystemExit(f"Already present: {path}. Restore Pelagic before reinstalling.")
     if BASH.is_symlink() or CODE.is_symlink():
@@ -141,7 +140,6 @@ def install():
         write(STATE / "desktop.json", encode(changes))
         stage.rename(DATA)
     try:
-        write(FISH, (DATA / "pelagic.fish").read_text())
         write(PALETTE, (DATA / "Pelagic.palette").read_text())
         write(BASH, bashrc + HOOK)
         if editor is not None:
@@ -159,7 +157,7 @@ def verify():
     for spec, key, _, new in json.loads((STATE / "desktop.json").read_text()):
         if settings(spec)[key] != new:
             bad.append(f"{spec} {key}")
-    for path in [DATA / name for name in ASSETS] + [PALETTE, FISH]:
+    for path in [DATA / name for name in ASSETS] + [PALETTE]:
         if not path.is_file():
             bad.append(str(path))
     if HOOK not in BASH.read_text():
@@ -190,9 +188,8 @@ def restore():
         current = json.loads(CODE.read_text())
         merge(current, code_settings(), json.loads(original))
         write(CODE, original if current == json.loads(original) else encode(current))
-    for path, name in [(FISH, "pelagic.fish"), (PALETTE, "Pelagic.palette")]:
-        if path.exists() and path.read_bytes() == (DATA / name).read_bytes():
-            path.unlink()
+    if PALETTE.exists() and PALETTE.read_bytes() == (DATA / "Pelagic.palette").read_bytes():
+        PALETTE.unlink()
     # Keep a reversible archive, including any local changes to the theme.
     archive = Path(tempfile.mkdtemp(prefix="pelagic-restored-", dir=STATE.parent))
     STATE.rename(archive / "before")

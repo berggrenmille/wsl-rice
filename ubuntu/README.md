@@ -6,11 +6,11 @@ A dark desktop for native Ubuntu 26.04 on GNOME 50. The ocean planet sits on the
 
 ## Everyday use
 
-New interactive Bash and Fish terminals greet you with a pixel-art planet and live system stats. The art appears at 76 columns or wider with at least 14 rows and color enabled. Smaller terminals use a compact summary. Run `pelagic` to see it again.
+New interactive Bash terminals greet you with a pixel-art planet and live system stats. The art appears at 76 columns or wider with at least 14 rows and color enabled. Smaller terminals use a compact summary. Run `pelagic` to see it again.
 
 Press **Super+D** to reveal the desktop. The bottom dock moves away when a window overlaps it. Desktop icons are hidden. **Super+E** opens Files, where the Desktop folder still holds the same files.
 
-New GNOME Terminal and Ptyxis windows start Bash. The account login shell stays unchanged. Type `fish` for a Fish session and `exit` to return. In VS Code, open a fresh integrated terminal to use **Bash (Pelagic)**.
+New GNOME Terminal and Ptyxis windows start Bash. The installer leaves account login shells unchanged. In VS Code, open a fresh integrated terminal to use **Bash (Pelagic)**.
 
 | Key or command | Action |
 | --- | --- |
@@ -34,7 +34,7 @@ Designed for an Ubuntu 26.04 GNOME session with Ubuntu Dock, Yaru, GNOME Termina
 python3 ubuntu/pelagic.py install
 ```
 
-The installer uses APT to download ble.sh, fzf, fd-find, ripgrep and zoxide. It extracts the packages under `~/.local/share/pelagic/tools` for interactive Bash. The local copies are outside normal package upgrades. Restore and reinstall to refresh them. Starship, fnm and pnpm are picked up if already present. Existing shell files stay in place, with a guarded loader appended to `.bashrc` and an interactive Fish snippet in `conf.d`.
+The installer uses APT to download ble.sh, fzf, fd-find, ripgrep and zoxide. It extracts the packages under `~/.local/share/pelagic/tools` for interactive Bash. The local copies are outside normal package upgrades. Restore and reinstall to refresh them. Starship, fnm and pnpm are picked up if already present. The installer appends a loader to `.bashrc` that runs only in interactive Bash sessions.
 
 The desktop uses dark Yaru with a teal accent, a 40 px dock and the [original wallpaper](artwork.md). The installer unpins Help, App Center and Writer from the default dock, hides mount and trash icons there, and disables Desktop Icons NG. The applications remain installed. Both terminals get separate profiles with the same 16 colors. The editor uses Dark Modern with scoped color overrides. The installer updates an existing VS Code settings file only if it is plain JSON. Linked settings files and JSON with comments require manual integration.
 

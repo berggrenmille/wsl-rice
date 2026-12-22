@@ -36,5 +36,5 @@ elif __name__ == "__main__":
     assert app.snapshot() == old
     assert app.BASH.read_text() == "alias testprofile='pwd'\nexport TEST_UPDATE=1\n"
     assert json.loads(app.CODE.read_text()) == {**before, "editor.tabSize": 2}
-    assert not any(path.exists() for path in [app.DATA, app.FISH, app.PALETTE])
+    assert not any(path.exists() for path in [app.DATA, app.PALETTE])
     print("Round trip passed")
