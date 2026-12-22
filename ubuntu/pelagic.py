@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from gi.repository import Gio, GLib
+from developer import COMMANDS, install_developer
 from welcome import info
 from settings import DATA, HERE, code_settings, preferences, DING, TERM_ID, PTYXIS_ID
 
@@ -15,10 +16,17 @@ HOME = Path.home()
 STATE = HOME / ".local/state/pelagic"
 BASH = HOME / ".bashrc"
 CODE = HOME / ".config/Code/User/settings.json"
+LAUNCHER = HOME / ".local/share/applications/pelagic-studio.desktop"
 PALETTE = HOME / ".local/share/org.gnome.Ptyxis/palettes/Pelagic.palette"
 HOOK = '\n# Pelagic desktop\nif [[ $- == *i* && -r "$HOME/.local/share/pelagic/interactive.bash" ]]; then\n    source "$HOME/.local/share/pelagic/interactive.bash"\nfi\n'
-ASSETS = ["settings.py", "pelagic.py", "welcome.py", "starship.toml", "interactive.bash",
+ASSETS = ["studio.svg", "studio.desktop.in", "developer.py", "dev", "tmux.conf", "pane.bash", "lazygit.yml",
+          "agents/package.json", "agents/package-lock.json",
+          "settings.py", "pelagic.py", "welcome.py", "starship.toml", "interactive.bash",
           "Pelagic.palette", "code.json", "pelagic.png"]
+
+
+def launcher():
+    return (DATA / "studio.desktop.in").read_text().replace("@ICON@", str(DATA / "studio.svg"))
 
 
 def write(path, text):
@@ -105,6 +113,7 @@ def install_tools(stage):
     (bin_dir / "fd").symlink_to("fdfind")
     for exe in ("fzf", "fd", "rg", "zoxide"):
         subprocess.run([bin_dir / exe, "--version"], check=True)
+    install_developer(stage)
     for name in ("blesh/ble.sh", "bash-completion/completions/rg", "bash-completion/completions/fd.bash"):
         if not (stage / "tools/usr/share" / name).is_file():
             raise RuntimeError(f"Ubuntu package missing {name}")
@@ -113,7 +122,7 @@ def install_tools(stage):
 def install():
     if os.getuid() == 0:
         raise SystemExit("Run in your desktop session without sudo")
-    for path in (STATE, DATA, PALETTE):
+    for path in (STATE, DATA, PALETTE, LAUNCHER):
         if path.exists() or path.is_symlink():
             raise SystemExit(f"Already present: {path}. Restore Pelagic before reinstalling.")
     if BASH.is_symlink() or CODE.is_symlink():
@@ -131,6 +140,7 @@ def install():
         stage = Path(tmp) / "pelagic"
         stage.mkdir()
         for asset in ASSETS:
+            (stage / asset).parent.mkdir(exist_ok=True)
             shutil.copy2(HERE / asset, stage / asset)
         install_tools(stage)
         STATE.mkdir(parents=True, mode=0o700)
@@ -140,6 +150,7 @@ def install():
         write(STATE / "desktop.json", encode(changes))
         stage.rename(DATA)
     try:
+        write(LAUNCHER, launcher())
         write(PALETTE, (DATA / "Pelagic.palette").read_text())
         write(BASH, bashrc + HOOK)
         if editor is not None:
@@ -157,9 +168,12 @@ def verify():
     for spec, key, _, new in json.loads((STATE / "desktop.json").read_text()):
         if settings(spec)[key] != new:
             bad.append(f"{spec} {key}")
-    for path in [DATA / name for name in ASSETS] + [PALETTE]:
+    for path in [DATA / name for name in ASSETS] + [PALETTE, LAUNCHER]:
         if not path.is_file():
             bad.append(str(path))
+    for cmd in COMMANDS:
+        if not os.access(DATA / "tools/usr/bin" / cmd, os.X_OK):
+            bad.append(cmd)
     if HOOK not in BASH.read_text():
         bad.append("Bash loader")
     if (STATE / CODE.name).exists():
@@ -188,6 +202,8 @@ def restore():
         current = json.loads(CODE.read_text())
         merge(current, code_settings(), json.loads(original))
         write(CODE, original if current == json.loads(original) else encode(current))
+    if LAUNCHER.exists() and LAUNCHER.read_text() == launcher():
+        LAUNCHER.unlink()
     if PALETTE.exists() and PALETTE.read_bytes() == (DATA / "Pelagic.palette").read_bytes():
         PALETTE.unlink()
     # Keep a reversible archive, including any local changes to the theme.

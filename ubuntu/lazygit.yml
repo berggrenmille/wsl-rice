@@ -1,0 +1,15 @@
+gui:
+  nerdFontsVersion: "3"
+  showCommandLog: false
+  theme:
+    activeBorderColor: ["#50e3d3", bold]
+    inactiveBorderColor: ["#345573"]
+    searchingActiveBorderColor: ["#f6c580", bold]
+    optionsTextColor: ["#95ceff"]
+    selectedLineBgColor: ["#14314a"]
+    cherryPickedCommitBgColor: ["#194c67"]
+    cherryPickedCommitFgColor: ["#9ef9ee"]
+    unstagedChangesColor: ["#ff8196"]
+    defaultFgColor: ["#d4e6f4"]
+git:
+  autoFetch: false

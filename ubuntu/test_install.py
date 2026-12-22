@@ -23,7 +23,7 @@ elif __name__ == "__main__":
     shell = app.settings("org.gnome.shell")
     shell["enabled-extensions"] = [app.DING, "other"]
     old = app.snapshot()
-    with patch.object(app, "install_tools"):
+    with patch.object(app, "install_tools"), patch.object(app, "COMMANDS", ()):
         app.install()
     assert app.DING in shell["disabled-extensions"]
     assert app.HOOK in app.BASH.read_text()
@@ -36,5 +36,5 @@ elif __name__ == "__main__":
     assert app.snapshot() == old
     assert app.BASH.read_text() == "alias testprofile='pwd'\nexport TEST_UPDATE=1\n"
     assert json.loads(app.CODE.read_text()) == {**before, "editor.tabSize": 2}
-    assert not any(path.exists() for path in [app.DATA, app.PALETTE])
+    assert not any(path.exists() for path in [app.DATA, app.PALETTE, app.LAUNCHER])
     print("Round trip passed")

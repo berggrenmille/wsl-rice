@@ -4,6 +4,7 @@
     "editor.lineHeight": 1.55,
     "editor.minimap.enabled": false,
     "terminal.integrated.fontFamily": "0xProto Nerd Font Mono",
+    "terminal.integrated.scrollback": 50000,
     "terminal.integrated.cursorStyle": "line",
     "terminal.integrated.defaultProfile.linux": "Bash (Pelagic)",
     "terminal.integrated.profiles.linux": { "Bash (Pelagic)": { "path": "/bin/bash", "icon": "terminal-bash" } },

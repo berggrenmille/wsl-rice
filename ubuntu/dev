@@ -1,0 +1,200 @@
+#!/usr/bin/python3
+"""Choose a Git project and launch Codex and Claude in separate linked worktrees."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess as sp
+import sys
+
+HERE = Path(__file__).resolve().parent
+BASE = Path.home() / ".local/share/pelagic-worktrees"
+ROLES = ("codex", "claude")
+TMUX = ["tmux", "-L", "pelagic", "-f", str(HERE / "tmux.conf")]
+
+
+def git(folder, *args):
+    return sp.check_output(["git", "-C", folder, *args], text=True).rstrip("\n")
+
+
+def project(folder):
+    # All linked worktrees of one repository share a workspace identity.
+    first = git(folder, "worktree", "list", "--porcelain", "-z").split("\0", 1)[0]
+    root = Path(first.removeprefix("worktree ")).resolve()
+    if not root.is_dir() or git(root, "rev-parse", "--is-bare-repository") != "false":
+        raise SystemExit("Open a regular Git checkout with at least one commit.")
+    return root
+
+
+def projects():
+    home = Path.home()
+    roots = [home / p for p in ("Documents", "Projects", "Developer", "dev", "repos",
+                                 "git", "GitHub", "Code", "code", "src", "workspace")]
+    roots = [p for p in roots if p.is_dir()]
+    if Path.cwd() != home and not any(Path.cwd().is_relative_to(p) for p in roots):
+        roots.append(Path.cwd())
+    current = sp.run(["git", "rev-parse", "--show-toplevel"], text=True,
+                     stdout=sp.PIPE, stderr=sp.DEVNULL)
+    if current.returncode == 0:
+        yield project(Path.cwd())
+    for state in sorted(BASE.glob("*/workspace.json")):
+        path = Path(json.loads(state.read_text())["root"])
+        if (path / ".git").exists():
+            yield path
+    if roots:
+        found = sp.check_output(["fd", "--hidden", "--no-ignore", "--max-depth", "8",
+                                 "--prune", "--type", "d", "--exclude", "node_modules",
+                                 "--exclude", ".venv", "--exclude", "vendor", "--exclude", "target",
+                                 "--print0", r"^\.git$", *roots])
+        for item in found.split(b"\0"):
+            if item:
+                yield Path(os.fsdecode(item)).parent
+
+
+def choose(list_only):
+    paths = list(dict.fromkeys(projects()))
+    if list_only:
+        for path in paths:
+            print(path)
+        sys.exit(0)
+    if not paths:
+        sys.exit("No checkout found. Run dev /path/to/your/repository.")
+    result = sp.run(["fzf", "--read0", "--print0", "--height=70%", "--layout=reverse",
+                     "--border=rounded", "--prompt=Project  ❯ ", "--header=PELAGIC   /   Codex + Claude"],
+                    input=b"".join(os.fsencode(p) + b"\0" for p in paths), stdout=sp.PIPE)
+    if result.returncode:
+        sys.exit(0 if result.returncode in (1, 130) else result.returncode)
+    return Path(os.fsdecode(result.stdout.rstrip(b"\0")))
+
+
+def identity(root):
+    slug = re.sub("[^A-Za-z0-9_-]+", "-", root.name).strip("-")[:24] or "repo"
+    return slug + "-" + hashlib.sha256(os.fsencode(root)).hexdigest()[:10]
+
+
+def prepare(root, folder):
+    if folder.is_relative_to(root):
+        sys.exit("The checkout contains the worktree storage directory. Choose a smaller project.")
+    state = folder / "workspace.json"
+    if not state.exists():
+        base = git(root, "rev-parse", "--verify", "HEAD^{commit}")
+        branches = git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines()
+        for role in ROLES:
+            if f"pelagic/{role}" in branches or (folder / role).exists():
+                sys.exit(f"Existing branch or directory for {role}. No existing work was replaced.")
+        if git(root, "status", "--porcelain"):
+            print("Local edits stay in the original checkout. Agents start at the last commit.")
+        pending = state.with_suffix(".tmp")
+        pending.write_text(json.dumps({"base": base, "root": str(root)}, indent=2))
+        pending.replace(state)
+    data = json.loads(state.read_text())
+    if data["root"] != str(root):
+        sys.exit("This workspace belongs to a different project.")
+    for role in ROLES:
+        path, branch = folder / role, "pelagic/" + role
+        if not path.exists():
+            exists = sp.run(["git", "-C", root, "show-ref", "--verify", "--quiet",
+                             "refs/heads/" + branch]).returncode == 0
+            args = [path, branch] if exists else ["-b", branch, path, data["base"]]
+            git(root, "worktree", "add", *args)
+        if (not (path / ".git").is_file() or path.is_symlink() or project(path) != root
+                or git(path, "branch", "--show-current") != branch):
+            sys.exit(f"Expected {branch} in {path}. Resolve the checkout before starting agents.")
+
+
+def report(root, folder):
+    state = folder / "workspace.json"
+    if not state.exists():
+        sys.exit("No workspace yet. Run dev . in your project.")
+    base = json.loads(state.read_text())["base"]
+    print(f"\n  {root.name}    ·    base {base[:9]}\n")
+    for role, color in zip(ROLES, ("80;227;211", "246;197;128")):
+        path = folder / role
+        if not (path / ".git").is_file():
+            print(f"  {role} checkout missing at {path}")
+            continue
+        header = f"  {git(path, 'branch', '--show-current')}   {path}"
+        if sys.stdout.isatty() and "NO_COLOR" not in os.environ:
+            header = f"\033[1;38;2;{color}m{header}\033[0m"
+        print(header)
+        print(git(path, "log", "-5", "--format=    %h  %s", base + "..HEAD") or "    No commits yet")
+        print(git(path, "status", "--short") or "    Working tree clean")
+        print(git(path, "diff", "--shortstat", base, "--"))
+
+
+def tm(*args):
+    return sp.check_output([*TMUX, *args], text=True).strip()
+
+
+def launch(root, folder, name):
+    if sp.run([*TMUX, "has-session", "-t", "=" + name], stderr=sp.DEVNULL).returncode == 0:
+        return
+    size = shutil.get_terminal_size((150, 42))
+    start = ["/bin/bash", str(HERE / "pane.bash")]
+    output = ["-P", "-F", "#{pane_id}"]
+    first = tm("new-session", "-d", "-s", name, "-n", "studio", "-x", str(max(100, size.columns)),
+               "-y", str(max(30, size.lines)), "-c", folder / "codex", *output, *start, "codex")
+    tm("set-option", "-t", name, "@project", name.rsplit("-", 1)[0])
+    bottom = tm("split-window", "-d", "-v", "-l", "28%", "-t", first, "-c", root,
+                *output, *start, "shell")
+    second = tm("split-window", "-d", "-h", "-l", "50%", "-t", first, "-c", folder / "claude",
+                *output, *start, "claude")
+    for pane, role, color in ((first, "1  CODEX", "#50e3d3"), (second, "2  CLAUDE", "#f6c580"),
+                              (bottom, "3  BASH", "#95ceff")):
+        tm("set-option", "-p", "-t", pane, "@role", role)
+        tm("set-option", "-p", "-t", pane, "@accent", color)
+    tm("select-pane", "-t", first)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", nargs="?", help="checkout path, e.g. . (default: fuzzy picker)")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list", action="store_true", help="list projects without starting agents")
+    mode.add_argument("--prepare", action="store_true", help="create worktrees only")
+    mode.add_argument("--status", action="store_true", help="show both worktrees in this repo")
+    mode.add_argument("--detach", action="store_true", help="start agents without attaching")
+    opts = parser.parse_args()
+    if opts.list:
+        choose(True)
+    selected = opts.project or ("." if opts.status else choose(False))
+    root = project(Path(selected).expanduser())
+    name = identity(root)
+    folder = BASE / name
+    if opts.status:
+        return report(root, folder)
+    if not opts.prepare and not opts.detach and not sys.stdin.isatty():
+        sys.exit("Use an interactive terminal or pass --detach.")
+    if not opts.prepare:
+        for cmd in ("tmux", *ROLES):
+            if not shutil.which(cmd):
+                sys.exit(f"Missing {cmd}. Run pelagic verify from a new Bash terminal.")
+    BASE.mkdir(parents=True, mode=0o700, exist_ok=True)
+    folder.mkdir(mode=0o700, exist_ok=True)
+    with (folder / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        prepare(root, folder)
+        if opts.prepare:
+            return report(root, folder)
+        launch(root, folder, name)
+    if opts.detach:
+        print(f"Started {name}. Reopen with dev from a terminal.")
+        return
+    if os.getenv("TMUX"):
+        if Path(os.environ["TMUX"].split(",")[0]).name != "pelagic":
+            sys.exit("Workspace ready. Attach with dev from outside your other tmux server.")
+        return tm("switch-client", "-t", name)
+    os.execvp("tmux", [*TMUX, "attach-session", "-t", name])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, sp.CalledProcessError, ValueError) as exc:
+        sys.exit(f"dev: {exc}")
+    except KeyboardInterrupt:
+        sys.exit(130)

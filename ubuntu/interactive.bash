@@ -3,6 +3,13 @@
 _pelagic="$HOME/.local/share/pelagic"
 export STARSHIP_CONFIG="$_pelagic/starship.toml"
 export SHELL=/bin/bash
+export GIT_PAGER="delta --dark --paging=auto --syntax-theme=Nord"
+export BAT_THEME=Nord
+export LG_CONFIG_FILE="$_pelagic/lazygit.yml"
+alias lg='lazygit'
+alias ll='eza -lah --git --group-directories-first --icons=auto'
+alias tree='eza --tree --level=2 --icons=auto'
+
 for _bin in "$HOME/.local/share/fnm" "$HOME/.local/bin" "$_pelagic/tools/usr/bin"; do
     [[ -d $_bin && :$PATH: != *:"$_bin":* ]] && PATH="$_bin:$PATH"
 done
@@ -40,7 +47,7 @@ else
 fi
 command -v starship >/dev/null && eval "$(starship init bash)"
 pelagic() { /usr/bin/python3 "$HOME/.local/share/pelagic/pelagic.py" "$@"; }
-if [[ -t 0 && -t 1 && $TERM != dumb && ! $BASH_EXECUTION_STRING && ${PELAGIC_GREETING_TTY-} != "$(tty)" ]]; then
+if [[ -t 0 && -t 1 && $TERM != dumb && ! $BASH_EXECUTION_STRING && ! ${PELAGIC_PANE-} && ${PELAGIC_GREETING_TTY-} != "$(tty)" ]]; then
     export PELAGIC_GREETING_TTY="$(tty)"
     /usr/bin/python3 "$_pelagic/welcome.py" "Bash ${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"
 fi

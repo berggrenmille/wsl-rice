@@ -2,7 +2,7 @@
 import configparser
 import json
 from pathlib import Path
-from gi.repository import Gio
+from gi.repository import Gio, GioUnix
 
 HERE = Path(__file__).resolve().parent
 DATA = Path.home() / ".local/share/pelagic"
@@ -27,6 +27,14 @@ def code_settings():
     return settings
 
 
+def favorites(pinned):
+    order = ["chatgpt.desktop", "com.anthropic.Claude.desktop", "org.gnome.Terminal.desktop",
+             "code_code.desktop", "firefox_firefox.desktop", "org.gnome.Nautilus.desktop"]
+    available = [app for app in order if GioUnix.DesktopAppInfo.new(app)]
+    stock = {"org.gnome.Yelp.desktop", "snap-store_ubuntu-software.desktop", "libreoffice-writer.desktop"}
+    return available + [app for app in pinned if app not in stock and app not in available]
+
+
 def preferences():
     uri = (DATA / "pelagic.png").as_uri()
     theme = "Yaru-prussiangreen-dark"
@@ -41,9 +49,8 @@ def preferences():
     yield "org.gnome.desktop.screensaver", {"picture-uri": uri, "picture-options": "zoom"}
     shell = Gio.Settings.new("org.gnome.shell")
     pinned = shell["favorite-apps"]
-    stock = {"org.gnome.Yelp.desktop", "snap-store_ubuntu-software.desktop", "libreoffice-writer.desktop"}
     yield "org.gnome.shell", {
-        "favorite-apps": [app for app in pinned if app not in stock],
+        "favorite-apps": favorites(pinned),
         "enabled-extensions": [e for e in shell["enabled-extensions"] if e != DING],
         "disabled-extensions": list(dict.fromkeys(shell["disabled-extensions"] + [DING])),
     }
@@ -61,7 +68,7 @@ def preferences():
     if TERM_ID in ids:
         raise RuntimeError("The Pelagic GNOME Terminal profile already exists")
     yield f"org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:{TERM_ID}/", {
-        "visible-name": "Pelagic", "use-system-font": False, "font": FONT + " 11",
+        "scrollback-lines": 50000, "visible-name": "Pelagic", "use-system-font": False, "font": FONT + " 11",
         "use-theme-colors": False, "background-color": P["Background"],
         "foreground-color": P["Foreground"], "palette": ANSI, "cursor-shape": "ibeam",
         "cursor-colors-set": True, "cursor-background-color": P["Cursor"],
@@ -76,7 +83,7 @@ def preferences():
     if PTYXIS_ID in ids:
         raise RuntimeError("The Pelagic Ptyxis profile already exists")
     yield f"org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/{PTYXIS_ID}/", {
-        "label": "Pelagic", "palette": "Pelagic", "opacity": 0.95, "cell-height-scale": 1.12,
+        "scrollback-lines": 50000, "label": "Pelagic", "palette": "Pelagic", "opacity": 0.95, "cell-height-scale": 1.12,
         "use-custom-command": True, "custom-command": "/bin/bash",
     }
     yield "org.gnome.Ptyxis", {

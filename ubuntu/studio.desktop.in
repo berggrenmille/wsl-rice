@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Pelagic Studio
+Comment=Choose a Git project for Codex, Claude Code and Bash
+Exec=gnome-terminal --maximize -- /bin/bash -ic dev
+Icon=@ICON@
+Terminal=false
+Categories=Development;
+Keywords=dev;Codex;Claude;Git;tmux;

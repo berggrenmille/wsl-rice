@@ -1,5 +1,5 @@
 # A single line at home. More detail only when there is something to show.
-format = '$username$hostname$directory$git_branch$git_commit$git_status$python$cmd_duration$character'
+format = '${env_var.PELAGIC_PANE}$username$hostname$directory$git_branch$git_commit$git_status$python$cmd_duration$character'
 add_newline = false
 palette = 'pelagic'
 
@@ -62,3 +62,6 @@ format = '[$duration](mist) '
 success_symbol = '[❯](bold tide)'
 error_symbol = '[❯](bold coral)'
 vimcmd_symbol = '[❮](bold sky)'
+
+[env_var.PELAGIC_PANE]
+format = '[$env_value](bold mist) [·](tide) '
