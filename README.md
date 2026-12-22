@@ -8,6 +8,8 @@ Windows Terminal, fastfetch, fzf, eza, bat, tmux, and VS Code share one palette.
 For the Mac mini, see the [macOS setup](macos/README.md). It shares the prompt,
 palette, tmux theme, and VS Code package, with a separate Zsh setup and Brewfile.
 
+For native Ubuntu 26.04, see [Pelagic](ubuntu/README.md), an independent blue and teal GNOME desktop with a Bash development environment.
+
 ## Install
 
 Prerequisites: Ubuntu on WSL2, Python 3.11+, Git, and Windows Terminal.

@@ -1,0 +1,64 @@
+# A single line at home. More detail only when there is something to show.
+format = '$username$hostname$directory$git_branch$git_commit$git_status$python$cmd_duration$character'
+add_newline = false
+palette = 'pelagic'
+
+[palettes.pelagic]
+tide = '#50e3d3'
+sky = '#95ceff'
+mist = '#97aec2'
+coral = '#ff8196'
+sand = '#f6c580'
+
+[username]
+format = '[$user]($style)'
+style_user = 'sky'
+style_root = 'bold coral'
+
+[hostname]
+ssh_only = true
+format = '[@$hostname ](mist)'
+
+[directory]
+format = '[$path]($style)[$read_only]($read_only_style) '
+style = 'bold sky'
+read_only = ' ro'
+read_only_style = 'coral'
+truncation_length = 3
+truncation_symbol = '…/'
+repo_root_style = 'bold tide'
+
+[git_branch]
+format = '[ $branch]($style) '
+style = 'tide'
+only_attached = true
+truncation_length = 28
+
+[git_commit]
+format = '[@$hash](tide) '
+
+[git_status]
+format = '([$all_status$ahead_behind]($style) )'
+style = 'sand'
+conflicted = '×${count}'
+ahead = '↑${count}'
+behind = '↓${count}'
+diverged = '↑${ahead_count}↓${behind_count}'
+modified = '~${count}'
+untracked = '?${count}'
+staged = '+${count}'
+deleted = '-${count}'
+renamed = '»${count}'
+stashed = '*${count}'
+
+[python]
+format = '[(\($virtualenv\) )](mist)'
+
+[cmd_duration]
+min_time = 2500
+format = '[$duration](mist) '
+
+[character]
+success_symbol = '[❯](bold tide)'
+error_symbol = '[❯](bold coral)'
+vimcmd_symbol = '[❮](bold sky)'
