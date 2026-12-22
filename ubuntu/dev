@@ -18,28 +18,42 @@ TMUX = ["tmux", "-L", "pelagic", "-f", str(HERE / "tmux.conf")]
 
 
 def git(folder, *args):
-    return sp.check_output(["git", "-C", folder, *args], text=True).rstrip("\n")
+    result = sp.run(["git", "-C", folder, *args], text=True, stdout=sp.PIPE, stderr=sp.PIPE)
+    if result.returncode:
+        reason = result.stderr.strip() or f"git {args[0]} failed in {folder}"
+        sys.exit(f"dev: {reason}")
+    return result.stdout.rstrip("\n")
 
 
 def project(folder):
+    folder = folder.resolve()
+    if not folder.is_dir():
+        sys.exit(f"dev: directory not found: {folder}")
+    if not any((path / ".git").exists() for path in (folder, *folder.parents)):
+        sys.exit(f"dev: {folder} is not a Git checkout. Run dev in a clone with a .git "
+                 "directory or file. Use dev --list to find local checkouts.")
     # All linked worktrees of one repository share a workspace identity.
     first = git(folder, "worktree", "list", "--porcelain", "-z").split("\0", 1)[0]
     root = Path(first.removeprefix("worktree ")).resolve()
     if not root.is_dir() or git(root, "rev-parse", "--is-bare-repository") != "false":
         raise SystemExit("Open a regular Git checkout with at least one commit.")
+    if sp.run(["git", "-C", root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
+              stdout=sp.DEVNULL).returncode:
+        sys.exit(f"dev: {root} needs a first commit before Git can create worktrees.")
     return root
 
 
 def projects():
     home = Path.home()
-    roots = [home / p for p in ("Documents", "Projects", "Developer", "dev", "repos",
+    roots = [home / p for p in ("Documents", "Projects", "Developer", "dev", "Repos", "repos",
                                  "git", "GitHub", "Code", "code", "src", "workspace")]
     roots = [p for p in roots if p.is_dir()]
     if Path.cwd() != home and not any(Path.cwd().is_relative_to(p) for p in roots):
         roots.append(Path.cwd())
     current = sp.run(["git", "rev-parse", "--show-toplevel"], text=True,
                      stdout=sp.PIPE, stderr=sp.DEVNULL)
-    if current.returncode == 0:
+    if current.returncode == 0 and sp.run(["git", "rev-parse", "--verify", "--quiet", "HEAD"],
+                                          stdout=sp.DEVNULL).returncode == 0:
         yield project(Path.cwd())
     for state in sorted(BASE.glob("*/workspace.json")):
         path = Path(json.loads(state.read_text())["root"])
@@ -48,7 +62,7 @@ def projects():
     if roots:
         found = sp.check_output(["fd", "--hidden", "--no-ignore", "--max-depth", "8",
                                  "--prune", "--type", "d", "--exclude", "node_modules",
-                                 "--exclude", ".venv", "--exclude", "vendor", "--exclude", "target",
+                                 "--exclude", ".venv", "--exclude", "vendor", "--exclude", "target", "--exclude", "_deps",
                                  "--print0", r"^\.git$", *roots])
         for item in found.split(b"\0"):
             if item:

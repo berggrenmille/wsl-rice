@@ -6,7 +6,9 @@ A dark desktop for native Ubuntu 26.04 on GNOME 50. The ocean planet sits on the
 
 ## Pelagic Studio
 
-Press **Super** and search for **Pelagic Studio** to open a maximized project picker. From Bash, use `dev` for the same picker, `dev .` for the current repo or `dev ~/Projects/my-app` for a specific checkout. The picker searches common project directories, the current folder and previously opened repos. Use an explicit path for projects elsewhere.
+Press **Super** and search for **Pelagic Studio** to open a maximized project picker. From Bash, use `dev` for the same picker, `dev .` for the current repo or `dev ~/Projects/my-app` for a specific checkout. The picker searches common project directories, the current folder and previously opened repos. Use an explicit path for projects elsewhere. Both `~/Repos` and `~/repos` are searched.
+
+Worktrees require a Git checkout with at least one commit. A downloaded source archive may include `.gitignore` without any history. Clone the original repository into a separate directory and compare your local changes before moving them over. Running `dev` never initializes a repository or creates a first commit.
 
 | Pane | Location | Purpose |
 | --- | --- | --- |

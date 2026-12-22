@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 def test():
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
-        repo = home / "Projects/Floating rock's orbit"
+        repo = home / "Repos/Floating rock's orbit"
         repo.mkdir(parents=True)
         for name in ("codex", "claude"):
             stub = home / name
@@ -31,7 +31,17 @@ def test():
         def tm(*args):
             return run("tmux", "-L", "pelagic", *args)
 
+        def check_error(folder, expected):
+            result = sp.run([HERE / "dev", "--prepare", folder], env=env, cwd=home,
+                            text=True, capture_output=True, timeout=12)
+            assert result.returncode and expected in result.stderr, result.stderr
+            assert "PosixPath" not in result.stderr and "Traceback" not in result.stderr
+
+        check_error(home / "missing", "directory not found")
+        check_error(repo, "not a Git checkout")
+        assert not (repo / ".git").exists()
         run("git", "init", "-q", "-b", "main")
+        check_error(repo, "first commit")
         (repo / "sky.txt").write_text("committed")
         run("git", "add", "sky.txt")
         run("git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "base")
